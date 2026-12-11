@@ -173,12 +173,18 @@ fun WearBadge(
     contentColor: Color = MaterialTheme.colorScheme.onTertiary,
     style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyExtraSmall,
     horizontalPadding: androidx.compose.ui.unit.Dp = 4.dp,
+    marquee: Boolean = false,
 ) {
+    val badgeModifier = modifier
+        .background(containerColor, MaterialTheme.shapes.extraSmall)
+        .padding(horizontal = horizontalPadding)
+    if (marquee) {
+        WearAutoMarqueeText(text, modifier = badgeModifier, color = contentColor, style = style)
+        return
+    }
     Text(
         text,
-        modifier = modifier
-            .background(containerColor, MaterialTheme.shapes.extraSmall)
-            .padding(horizontal = horizontalPadding),
+        modifier = badgeModifier,
         color = contentColor,
         style = style,
         maxLines = 1,

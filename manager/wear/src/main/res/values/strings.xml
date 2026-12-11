@@ -257,4 +257,5 @@
     <string name="wear_susfs_uid_load_failed_reason">Failed to load the app list. Please try again.</string>
 
     <string name="wear_susfs_empty_entries_hint">Pull for actions</string>
+    <string name="wear_managed_by">Managed by %1$s</string>
 </resources>

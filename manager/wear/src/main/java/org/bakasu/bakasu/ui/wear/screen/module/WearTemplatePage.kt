@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Text
 import org.bakasu.bakasu.R
 import org.bakasu.bakasu.domain.model.ProfileTemplate
@@ -28,9 +30,9 @@ import org.bakasu.bakasu.ui.viewmodel.TemplateEditorViewModel
 import org.bakasu.bakasu.ui.viewmodel.TemplateUiAction
 import org.bakasu.bakasu.ui.viewmodel.TemplateUiEvent
 import org.bakasu.bakasu.ui.viewmodel.TemplateViewModel
-import org.bakasu.bakasu.ui.wear.WearNavigator
 import org.bakasu.bakasu.ui.wear.WearRoute
 import org.bakasu.bakasu.ui.wear.component.LocalWearToast
+import org.bakasu.bakasu.ui.wear.component.WearActionButton
 import org.bakasu.bakasu.ui.wear.component.WearEmptyState
 import org.bakasu.bakasu.ui.wear.component.WearInfoCard
 import org.bakasu.bakasu.ui.wear.component.WearList
@@ -58,11 +60,12 @@ import org.koin.core.parameter.parametersOf
 internal fun WearTemplatePage(
     state: org.bakasu.bakasu.ui.viewmodel.TemplateUiState,
     onBack: () -> Unit,
-    onOpenPanel: () -> Unit,
+    onOpenPanel: (() -> Unit)?,
     onOpenTemplate: (id: String, readOnly: Boolean, creation: Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onRetry: () -> Unit,
     searchResults: Boolean = false,
+    onEditSearch: (() -> Unit)? = null,
 ) {
     val listState = rememberTransformingLazyColumnState()
     val shownTemplates = if (searchResults) state.searchResults else state.templateList
@@ -78,18 +81,22 @@ internal fun WearTemplatePage(
     }
     WearList(
         pageTitle = stringResource(if (searchResults) WearR.string.wear_template_search else R.string.settings_profile_template),
-        isLoading = state.isLoading,
-        isRefreshing = state.isRefreshing && !state.isLoading,
+        isLoading = state.isLoading && !searchResults,
+        isRefreshing = searchResults && state.isLoading || state.isRefreshing && !state.isLoading,
         onBack = onBack,
-        onConfirm = onRetry.takeIf { state.loadFailed },
+        onConfirm = onRetry.takeIf { state.loadFailed && !state.isLoading },
         confirmLabel = stringResource(R.string.network_retry),
         confirmIcon = Icons.Rounded.Refresh,
         confirmEnabled = !state.isRefreshing,
         listState = listState,
         onOpenPanel = onOpenPanel,
-        hasOperationsPanel = true,
+        hasOperationsPanel = !searchResults,
         panelLabel = stringResource(WearR.string.wear_operations),
     ) { spec ->
+        if (onEditSearch != null) {
+            item { WearActionButton(spec, Icons.Rounded.Search, state.search, onEditSearch, colors = ButtonDefaults.filledTonalButtonColors()) }
+        }
+        if (state.isLoading) return@WearList
         if (state.loadFailed) {
             item { WearLoadFailureContent(spec) }
         }
@@ -291,12 +298,4 @@ private fun ProfileTemplate.withField(field: Int, value: String): ProfileTemplat
         R.string.profile_selinux_rules -> copy(rules = value.lines().filter { it.isNotBlank() })
         else -> copy(flags = numbers().onEach { require(it in 0 until org.bakasu.bakasu.Natives.Profile.RootProfileFlag.entries.size) })
     }
-}
-
-/** Re-searching from the results menu updates its existing destination. */
-internal fun WearNavigator.submitTemplateSearch(query: String, search: (String) -> Unit) {
-    if (query.isNotBlank() && backStack.dropLast(2).lastOrNull() == WearRoute.TemplateSearchResults) {
-        back()
-    }
-    submitSearch(WearRoute.TemplateSearchResults, query, search)
 }

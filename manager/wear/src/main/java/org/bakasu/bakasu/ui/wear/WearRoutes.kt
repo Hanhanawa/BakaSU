@@ -122,11 +122,6 @@ sealed interface WearRoute : NavKey {
         NeedsRoot
 
     @Serializable
-    data class AppActions(val uid: Int, val packageName: String) :
-        WearRoute,
-        NeedsRoot
-
-    @Serializable
     data class AppProfileMode(val uid: Int, val packageName: String) :
         WearRoute,
         NeedsRoot
@@ -238,6 +233,9 @@ sealed interface WearRoute : NavKey {
 
     @Serializable
     data object DynamicManagerSearch : WearRoute, DynamicManagerRoute
+
+    @Serializable
+    data object DynamicManagerSearchResults : WearRoute, DynamicManagerRoute
 
     @Serializable
     data object Umount : WearRoute, NeedsRoot

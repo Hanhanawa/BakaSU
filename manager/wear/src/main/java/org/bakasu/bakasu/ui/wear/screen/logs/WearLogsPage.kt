@@ -73,6 +73,8 @@ import org.bakasu.bakasu.wear.R as WearR
  * @date 2026/10/1.
  */
 
+internal fun SulogUiState.isWearLogsBusy(loading: SulogLoading): Boolean = isEnabling || loading == SulogLoading.OPERATION
+
 @Composable
 internal fun WearLogsPage(
     state: SulogUiState,
@@ -116,13 +118,26 @@ internal fun WearLogsPage(
     WearList(
         pageTitle = stringResource(if (onEditSearch != null) R.string.sulog_search_placeholder else R.string.sulog),
         listState = listState,
-        isLoading = pageLoading,
-        isRefreshing = refreshing,
+        isLoading = pageLoading && onEditSearch == null,
+        isBusy = state.isWearLogsBusy(loading),
+        isRefreshing = refreshing || pageLoading && onEditSearch != null,
         onBack = onBack,
         onOpenPanel = onOpenPanel,
         panelLabel = stringResource(WearR.string.wear_operations),
         hasOperationsPanel = hasOperationsPanel,
     ) { spec ->
+        if (onEditSearch != null) {
+            item {
+                WearActionButton(
+                    spec,
+                    Icons.Rounded.Search,
+                    state.searchText,
+                    onEditSearch,
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                )
+            }
+        }
+        if (pageLoading) return@WearList
         if (statusMessage != null) {
             item {
                 WearInfoCard(spec, containerColor = MaterialTheme.colorScheme.errorContainer) {
@@ -168,17 +183,6 @@ internal fun WearLogsPage(
                         )
                     }
                 }
-            }
-        }
-        if (onEditSearch != null) {
-            item {
-                WearActionButton(
-                    spec,
-                    Icons.Rounded.Search,
-                    state.searchText,
-                    onEditSearch,
-                    colors = ButtonDefaults.filledTonalButtonColors(),
-                )
             }
         }
         if (state.visibleEntries.isNotEmpty() || failures.isEmpty()) {

@@ -84,9 +84,10 @@ import org.koin.core.parameter.parametersOf
 internal fun WearModuleRepoPage(
     viewModel: ModuleRepoViewModel,
     onBack: () -> Unit,
-    onOpenPanel: () -> Unit,
+    onOpenPanel: (() -> Unit)?,
     hasOperationsPanel: Boolean = false,
     isPageLoading: Boolean = false,
+    onEditSearch: (() -> Unit)? = null,
     onOpen: (CatalogModule) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -98,6 +99,7 @@ internal fun WearModuleRepoPage(
         onOpenPanel,
         hasOperationsPanel,
         isPageLoading = isPageLoading || retryLoading,
+        onEditSearch = onEditSearch,
         onRetry = {
             retryLoading = true
             scope.launch {
@@ -116,9 +118,10 @@ internal fun WearModuleRepoPage(
 internal fun WearModuleRepoPage(
     state: ModuleRepoUiState,
     onBack: () -> Unit,
-    onOpenPanel: () -> Unit,
+    onOpenPanel: (() -> Unit)?,
     hasOperationsPanel: Boolean = false,
     isPageLoading: Boolean = false,
+    onEditSearch: (() -> Unit)? = null,
     onRetry: () -> Unit,
     onOpen: (CatalogModule) -> Unit,
 ) {
@@ -127,8 +130,8 @@ internal fun WearModuleRepoPage(
     val failed = !loading && !state.isRefreshing && failure != null
     WearList(
         pageTitle = stringResource(R.string.module_repo),
-        isLoading = loading,
-        isRefreshing = state.isRefreshing && state.isPullRefreshing && !loading,
+        isLoading = loading && onEditSearch == null,
+        isRefreshing = loading && onEditSearch != null || state.isRefreshing && state.isPullRefreshing && !loading,
         onBack = onBack,
         onConfirm = if (failed) onRetry else null,
         confirmLabel = if (failed) stringResource(R.string.network_retry) else null,
@@ -137,6 +140,10 @@ internal fun WearModuleRepoPage(
         hasOperationsPanel = hasOperationsPanel,
         panelLabel = stringResource(WearR.string.wear_operations),
     ) { spec ->
+        if (onEditSearch != null) {
+            item { WearActionButton(spec, Icons.Rounded.Search, state.search, onEditSearch, colors = ButtonDefaults.filledTonalButtonColors()) }
+        }
+        if (loading) return@WearList
         if (failed) {
             item {
                 WearLoadFailureContent(spec, wearRepositoryFailureText(failure))
@@ -167,11 +174,10 @@ internal fun WearModuleRepoPage(
 }
 
 @Composable
-internal fun WearModuleRepoSearchPage(viewModel: ModuleRepoViewModel, onBack: () -> Unit, onSubmit: () -> Unit, onAdvanced: () -> Unit) {
+internal fun WearModuleRepoSearchPage(viewModel: ModuleRepoViewModel, onBack: () -> Unit, onSubmit: (String) -> Unit, onAdvanced: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     WearSearchPage(stringResource(R.string.search_modules), "repository:${state.repositoryUrl}", state.search, onBack, onAdvanced) {
-        viewModel.dispatch(ModuleRepoUiAction.Search(it.trim()))
-        onSubmit()
+        onSubmit(it)
     }
 }
 

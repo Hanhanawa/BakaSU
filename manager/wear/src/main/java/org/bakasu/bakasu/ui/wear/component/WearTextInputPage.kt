@@ -1,6 +1,7 @@
 package org.bakasu.bakasu.ui.wear.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -42,11 +45,15 @@ fun WearTextInputPage(title: String, initialValue: String, multiline: Boolean = 
         item { WearPageHeader(spec, title) }
         item {
             WearScaledItem(spec) {
+                val textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = if (multiline) MaterialTheme.typography.bodyLarge.textAlign else TextAlign.Center,
+                )
                 BasicTextField(
                     value = value,
                     onValueChange = { value = it },
                     singleLine = !multiline,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = textStyle,
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, keyboardType = keyboardType),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -54,8 +61,23 @@ fun WearTextInputPage(title: String, initialValue: String, multiline: Boolean = 
                         .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large)
                         .padding(12.dp).semantics { contentDescription = title },
                     decorationBox = { field ->
-                        if (value.isEmpty()) Text(placeholder ?: title, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        field()
+                        if (multiline) {
+                            if (value.isEmpty()) Text(placeholder ?: title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            field()
+                            return@BasicTextField
+                        }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (value.isEmpty()) {
+                                Text(
+                                    placeholder ?: title,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = textStyle,
+                                    textAlign = textStyle.textAlign,
+                                )
+                            }
+                            Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { field() }
+                        }
                     },
                 )
                 LaunchedEffect(autoFocus) {

@@ -2,8 +2,10 @@ package org.bakasu.bakasu.ui.wear.component
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import androidx.wear.compose.material3.ButtonDefaults
 import org.bakasu.bakasu.R
 import org.bakasu.bakasu.domain.model.AppProfile
 import org.bakasu.bakasu.domain.model.ProfileTemplate
@@ -62,22 +64,29 @@ fun WearAppProfileTemplateChoicePage(
     isLoading: Boolean,
     loadFailed: Boolean,
     onBack: () -> Unit,
-    onOpenPanel: () -> Unit,
+    onOpenPanel: (() -> Unit)?,
     onChoose: (ProfileTemplate) -> Unit,
     noMatches: Boolean = false,
+    query: String = "",
+    onEditSearch: (() -> Unit)? = null,
 ) {
     WearChoicePage(
         title = stringResource(R.string.profile_template),
-        choices = templates.map { it.id to it.name.ifBlank { it.id } },
+        choices = if (isLoading) emptyList() else templates.map { it.id to it.name.ifBlank { it.id } },
         selected = profile.rootTemplate.orEmpty(),
         onBack = onBack,
-        isLoading = isLoading,
-        isRefreshing = isRefreshing && !isLoading,
+        isLoading = isLoading && onEditSearch == null,
+        isRefreshing = isLoading && onEditSearch != null || isRefreshing && !isLoading,
         onOpenPanel = onOpenPanel,
-        hasOperationsPanel = true,
+        hasOperationsPanel = onOpenPanel != null,
 
+        leadingContent = { spec ->
+            if (onEditSearch != null) {
+                item { WearActionButton(spec, Icons.Rounded.Search, query, onEditSearch, colors = ButtonDefaults.filledTonalButtonColors()) }
+            }
+        },
         extraContent = { spec ->
-            if (loadFailed) {
+            if (loadFailed && !isLoading) {
                 item { WearLoadFailureContent(spec) }
             }
             if (!loadFailed && !isLoading && templates.isEmpty()) {

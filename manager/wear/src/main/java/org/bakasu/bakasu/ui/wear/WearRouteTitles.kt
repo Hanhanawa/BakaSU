@@ -43,8 +43,6 @@ internal fun WearRoute.titleResource(mainTitle: Int): Int = when (this) {
 
     is WearRoute.AffectedApps -> R.string.affected_applications
 
-    is WearRoute.AppActions -> WearR.string.wear_app_operations
-
     is WearRoute.AppProfileMode -> R.string.profile
 
     is WearRoute.AppProfileTemplateChoice -> R.string.profile_template
@@ -99,7 +97,7 @@ internal fun WearRoute.titleResource(mainTitle: Int): Int = when (this) {
 
     WearRoute.DynamicManagerManual -> R.string.dynamic_manager_manual_config
 
-    WearRoute.DynamicManagerApps, WearRoute.DynamicManagerSearch -> R.string.search_apps
+    WearRoute.DynamicManagerApps, WearRoute.DynamicManagerSearch, WearRoute.DynamicManagerSearchResults -> R.string.search_apps
 
     WearRoute.DynamicManagerSize -> R.string.signature_size
 

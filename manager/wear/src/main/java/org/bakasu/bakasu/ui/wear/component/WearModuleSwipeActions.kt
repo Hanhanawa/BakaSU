@@ -60,6 +60,7 @@ fun TransformingLazyColumnItemScope.WearModuleSwipeActions(
     scrolling: Boolean,
     primary: WearIconAction,
     secondary: WearIconAction? = null,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val state = rememberRevealState()
@@ -124,7 +125,7 @@ fun TransformingLazyColumnItemScope.WearModuleSwipeActions(
         // The row is never dragged by the component, so a full swipe cannot happen.
         onSwipePrimaryAction = {},
         // Avoid offscreen clipping of translated rows, as in the Wear 1.7 SwipeToReveal sample.
-        modifier = Modifier.transformedHeight(this, transformationSpec).graphicsLayer {
+        modifier = modifier.transformedHeight(this, transformationSpec).graphicsLayer {
             with(transformationSpec) { applyContainerTransformation(scrollProgress) }
             compositingStrategy = CompositingStrategy.ModulateAlpha
             clip = false

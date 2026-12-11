@@ -1,6 +1,8 @@
 package org.bakasu.bakasu.ui.wear.screen.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Undo
@@ -35,6 +38,7 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.LocalContentColor
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.transformedHeight
@@ -53,6 +57,8 @@ import org.bakasu.bakasu.ui.viewmodel.UmountManagerUiState
 import org.bakasu.bakasu.ui.viewmodel.managerSourceLabel
 import org.bakasu.bakasu.ui.wear.WearRoute
 import org.bakasu.bakasu.ui.wear.component.WearActionButton
+import org.bakasu.bakasu.ui.wear.component.WearAutoMarqueeText
+import org.bakasu.bakasu.ui.wear.component.WearBadge
 import org.bakasu.bakasu.ui.wear.component.WearEmptyState
 import org.bakasu.bakasu.ui.wear.component.WearFeedbackEffect
 import org.bakasu.bakasu.ui.wear.component.WearIconAction
@@ -257,7 +263,19 @@ internal fun WearDynamicManagerAppsPage(
                         clear.show()
                     }
                 },
-                secondaryLabel = source?.let { stringResource(R.string.dynamic_manager_fixed_manager_summary, app.packageName, it) } ?: app.packageName,
+                secondaryLabelContent = {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        WearAutoMarqueeText(app.packageName)
+                        if (source != null) {
+                            WearBadge(
+                                stringResource(WearR.string.wear_managed_by, source),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = LocalContentColor.current,
+                                marquee = true,
+                            )
+                        }
+                    }
+                },
 
                 enabled = app.isChangeable && !state.isSubmitting,
                 iconContent = {
@@ -275,7 +293,7 @@ internal fun WearDynamicManagerAppsPage(
 private enum class UmountInput { Path, Flags }
 
 @Composable
-internal fun WearUmountPage(viewModel: UmountManagerScreenViewModel, onBack: () -> Unit, onOpenPanel: () -> Unit, query: String = "") {
+internal fun WearUmountPage(viewModel: UmountManagerScreenViewModel, onBack: () -> Unit, onOpenPanel: (() -> Unit)?, query: String = "", onEditSearch: (() -> Unit)? = null) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var result by remember { mutableStateOf<String?>(null) }
     val active by rememberUpdatedState(LocalScreenIsActive.current)
@@ -285,11 +303,11 @@ internal fun WearUmountPage(viewModel: UmountManagerScreenViewModel, onBack: () 
             if (it is UmountManagerUiEvent.Message && !it.added && active) result = it.message
         }
     }
-    WearUmountPage(state, onBack, onOpenPanel, query) { viewModel.dispatch(UmountManagerUiAction.Remove(it)) }
+    WearUmountPage(state, onBack, onOpenPanel, query, onEditSearch) { viewModel.dispatch(UmountManagerUiAction.Remove(it)) }
 }
 
 @Composable
-internal fun WearUmountPage(state: UmountManagerUiState, onBack: () -> Unit, onOpenPanel: () -> Unit, query: String = "", onRemove: (UmountPath) -> Unit) {
+internal fun WearUmountPage(state: UmountManagerUiState, onBack: () -> Unit, onOpenPanel: (() -> Unit)?, query: String = "", onEditSearch: (() -> Unit)? = null, onRemove: (UmountPath) -> Unit) {
     var selected by remember { mutableStateOf<UmountPath?>(null) }
     val remove = rememberWearConfirmDialog(stringResource(R.string.delete), stringResource(R.string.confirm_delete), destructive = true) {
         selected?.let(onRemove)
@@ -299,14 +317,18 @@ internal fun WearUmountPage(state: UmountManagerUiState, onBack: () -> Unit, onO
     val listState = rememberTransformingLazyColumnState()
     WearList(
         pageTitle = stringResource(if (query.isEmpty()) R.string.umount_path_manager else WearR.string.wear_search_umount_paths),
-        isLoading = state.isLoading,
-        isRefreshing = state.isRefreshing,
+        isLoading = state.isLoading && onEditSearch == null,
+        isRefreshing = state.isRefreshing || state.isLoading && onEditSearch != null,
         onBack = onBack,
         onOpenPanel = onOpenPanel,
-        hasOperationsPanel = true,
+        hasOperationsPanel = onOpenPanel != null,
         panelLabel = stringResource(WearR.string.wear_operations),
         listState = listState,
     ) { spec ->
+        if (onEditSearch != null) {
+            item { WearActionButton(spec, Icons.Rounded.Search, query, onEditSearch, colors = ButtonDefaults.filledTonalButtonColors()) }
+        }
+        if (state.isLoading) return@WearList
         if (paths.isEmpty()) {
             item { WearEmptyState(spec, Icons.Rounded.Folder, stringResource(if (state.umountPaths.isEmpty()) R.string.no_any_umount_path else R.string.search_no_any_match)) }
         }

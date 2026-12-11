@@ -247,4 +247,5 @@
     <string name="wear_susfs_uid_load_failed_reason">应用列表加载失败，请重试。</string>
 
     <string name="wear_susfs_empty_entries_hint">下拉打开操作</string>
+    <string name="wear_managed_by">由 %1$s 管理</string>
 </resources>

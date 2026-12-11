@@ -26,9 +26,9 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Tag
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -333,8 +333,9 @@ internal fun WearAppProfileTemplateChoiceRoute(
     templateViewModel: TemplateViewModel,
     isPageLoading: Boolean,
     isManualRefreshing: Boolean,
-    onOpenPanel: () -> Unit,
+    onOpenPanel: (() -> Unit)?,
     query: String = "",
+    onEditSearch: (() -> Unit)? = null,
     onSaved: () -> Unit = onBack,
 ) {
     val viewModel = koinViewModel<AppProfileViewModel>(
@@ -364,8 +365,12 @@ internal fun WearAppProfileTemplateChoiceRoute(
 
     val profile = state.profile
     if (profile == null) {
-        WearList(isLoading = state.isLoading, onBack = onBack) { spec ->
+        WearList(isLoading = state.isLoading && onEditSearch == null, isRefreshing = state.isLoading && onEditSearch != null, onBack = onBack) { spec ->
             item { WearPageHeader(spec, stringResource(R.string.profile_template)) }
+            if (onEditSearch != null) {
+                item { WearActionButton(spec, Icons.Rounded.Search, query, onEditSearch, colors = ButtonDefaults.filledTonalButtonColors()) }
+            }
+
             if (!state.isLoading) item { WearEmptyState(spec, Icons.Rounded.Apps, stringResource(R.string.no_apps_found)) }
         }
     } else {
@@ -377,6 +382,8 @@ internal fun WearAppProfileTemplateChoiceRoute(
             loadFailed = templates.loadFailed,
             onBack = onBack,
             onOpenPanel = onOpenPanel,
+            query = query,
+            onEditSearch = onEditSearch,
             noMatches = query.isNotBlank() && templates.templateList.isNotEmpty(),
             onChoose = { template: ProfileTemplate ->
                 viewModel.dispatch(
@@ -481,7 +488,7 @@ internal fun WearAppDetail(
     onOpen: (WearRoute) -> Unit,
 ) {
     if (group == null) {
-        WearList(onBack = onBack) { spec ->
+        WearList(onBack = onBack, tonalFooter = true) { spec ->
             item {
                 WearPageHeader(spec, stringResource(R.string.profile))
             }
@@ -494,8 +501,25 @@ internal fun WearAppDetail(
         key = "wear-app-${group.uid}-${group.primaryPackageName}",
         parameters = { parametersOf(group.uid, group.primaryPackageName) },
     )
+    val controls = koinViewModel<AppProfileViewModel>(
+        key = "wear-app-actions-${group.uid}-${group.primaryPackageName}",
+        parameters = { parametersOf(group.uid, group.primaryPackageName) },
+    )
+    var controlError by remember { mutableStateOf<String?>(null) }
+    val failed = stringResource(R.string.operation_failed)
+    val forceStopped = stringResource(R.string.force_stop_app_success)
+    val toast = LocalWearToast.current
+    LaunchedEffect(controls) {
+        controls.events.collect { event ->
+            if (event is AppProfileUiEvent.Error) controlError = failed
+            if (event == AppProfileUiEvent.ForceStopped) toast.show(forceStopped)
+        }
+    }
+    WearFeedbackEffect(controlError) { controlError = null }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    WearAppDetail(group, isManager, onBack, onOpen, state, viewModel.events, viewModel::dispatch)
+    WearAppDetail(group, isManager, onBack, onOpen, state, viewModel.events, viewModel::dispatch) { action ->
+        controls.dispatch(AppProfileUiAction.ControlApp(action))
+    }
 }
 
 @Composable
@@ -507,6 +531,7 @@ internal fun WearAppDetail(
     state: AppProfileUiState,
     events: SharedFlow<AppProfileUiEvent>,
     onAction: (AppProfileUiAction) -> Unit,
+    onControlApp: (AppControlAction) -> Unit,
 ) {
     var error by remember { mutableStateOf<String?>(null) }
     var hasResumed by rememberSaveable { mutableStateOf(false) }
@@ -560,7 +585,7 @@ internal fun WearAppDetail(
     }
     WearFeedbackEffect(error) { error = null }
     // Returning from a profile page reloads its values without replacing the visible app details.
-    WearList(isLoading = state.isLoading && state.profile == null, onBack = onBack) { spec ->
+    WearList(isLoading = state.isLoading && state.profile == null, onBack = onBack, tonalFooter = true) { spec ->
         val profile = state.profile
         if (profile != null) {
             item {
@@ -651,14 +676,16 @@ internal fun WearAppDetail(
                 }
             }
             if (!group.isWebViewZygote) {
-                item {
-                    WearSettingsJumpPageWidget(
-                        spec,
-                        stringResource(WearR.string.wear_app_operations),
-                        { onOpen(WearRoute.AppActions(group.uid, group.primaryPackageName)) },
-                        icon = Icons.Rounded.Tune,
-                        description = stringResource(WearR.string.wear_app_operations_summary),
-                    )
+                listOf(AppControlAction.LAUNCH to R.string.launch_app, AppControlAction.FORCE_STOP to R.string.force_stop_app).forEach { (action, label) ->
+                    item {
+                        WearActionButton(
+                            spec,
+                            if (action == AppControlAction.LAUNCH) Icons.Rounded.PlayArrow else Icons.Rounded.PowerSettingsNew,
+                            stringResource(label),
+                            { onControlApp(action) },
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                        )
+                    }
                 }
             }
         }
@@ -682,7 +709,7 @@ internal fun WearAffectedAppsPage(uid: Int, packageName: String, onBack: () -> U
             .filter { it.packageName != packageName }
             .distinctBy { it.packageName }
     }
-    WearList(isLoading = state.isLoading, onBack = onBack) { spec ->
+    WearList(isLoading = state.isLoading, onBack = onBack, tonalFooter = true) { spec ->
         item { WearPageHeader(spec, stringResource(R.string.affected_applications)) }
         if (!state.isLoading && apps.isEmpty()) {
             item { WearEmptyState(spec, Icons.Rounded.Apps, stringResource(R.string.no_apps_found)) }
@@ -698,42 +725,6 @@ internal fun WearAffectedAppsPage(uid: Int, packageName: String, onBack: () -> U
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun WearAppActionsRoute(uid: Int, packageName: String, onBack: () -> Unit) {
-    val viewModel = koinViewModel<AppProfileViewModel>(
-        key = "wear-app-actions-$uid-$packageName",
-        parameters = { parametersOf(uid, packageName) },
-    )
-    var error by remember { mutableStateOf<String?>(null) }
-    val failed = stringResource(R.string.operation_failed)
-    val forceStopped = stringResource(R.string.force_stop_app_success)
-    val toast = LocalWearToast.current
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            if (event is AppProfileUiEvent.Error) error = failed
-            if (event == AppProfileUiEvent.ForceStopped) toast.show(forceStopped)
-        }
-    }
-    WearFeedbackEffect(error) { error = null }
-    WearList(onBack = onBack) { spec ->
-        item { WearPageHeader(spec, stringResource(WearR.string.wear_app_operations)) }
-        listOf(AppControlAction.LAUNCH to R.string.launch_app, AppControlAction.FORCE_STOP to R.string.force_stop_app).forEach { (action, label) ->
-            item {
-                WearActionButton(
-                    spec,
-                    when (action) {
-                        AppControlAction.LAUNCH -> Icons.Rounded.PlayArrow
-                        AppControlAction.FORCE_STOP -> Icons.Rounded.PowerSettingsNew
-                        AppControlAction.RESTART -> Icons.Rounded.Restore
-                    },
-                    stringResource(label),
-                    { viewModel.dispatch(AppProfileUiAction.ControlApp(action)) },
-                )
             }
         }
     }

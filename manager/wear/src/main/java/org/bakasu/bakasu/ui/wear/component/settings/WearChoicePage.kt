@@ -29,6 +29,7 @@ fun WearChoicePage(
     onOpenPanel: (() -> Unit)? = null,
     hasOperationsPanel: Boolean = false,
     onConfirm: (() -> Unit)? = null,
+    leadingContent: TransformingLazyColumnScope.(TransformationSpec) -> Unit = {},
     extraContent: TransformingLazyColumnScope.(TransformationSpec) -> Unit = {},
     onChoose: (String) -> Unit,
 ) {
@@ -43,6 +44,7 @@ fun WearChoicePage(
         hasOperationsPanel = hasOperationsPanel,
         panelLabel = stringResource(WearR.string.wear_operations),
     ) { spec ->
+        leadingContent(spec)
         LazySegmentedColumn(choices, { it.first }) { (value, label) ->
             WearRefreshItem(spec, Modifier.minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)) {
                 RadioButton(

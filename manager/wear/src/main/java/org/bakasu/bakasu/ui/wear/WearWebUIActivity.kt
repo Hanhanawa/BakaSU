@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -20,7 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -43,7 +42,6 @@ import org.bakasu.bakasu.data.webui.WebUiRepository
 import org.bakasu.bakasu.ui.component.rememberCustomDialog
 import org.bakasu.bakasu.ui.theme.ThemeConfig
 import org.bakasu.bakasu.ui.viewmodel.SuperUserViewModel
-import org.bakasu.bakasu.ui.wear.component.LocalWearToast
 import org.bakasu.bakasu.ui.wear.component.WearBackground
 import org.bakasu.bakasu.ui.wear.component.WearDialogIcon
 import org.bakasu.bakasu.ui.wear.component.WearDialogVerticalArrangement
@@ -173,23 +171,8 @@ private fun WearWebUIContent(activity: ComponentActivity, onFinish: () -> Unit) 
 
 @Composable
 internal fun WearWebUIScreen(state: WebUIState, onFinish: () -> Unit) {
-    var lastExit by remember { mutableLongStateOf(0L) }
-    val toast = LocalWearToast.current
-    val exitAgain = stringResource(WearR.string.wear_webui_exit_again)
-    val back: () -> Unit = {
-        if (state.webCanGoBack) {
-            state.webView?.goBack()
-            lastExit = 0L
-        } else {
-            val now = SystemClock.elapsedRealtime()
-            if (lastExit != 0L && now - lastExit <= 2000L) {
-                onFinish()
-            } else {
-                lastExit = now
-                toast.show(exitAgain)
-            }
-        }
-    }
+    var webBack by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val back: () -> Unit = { webBack?.invoke() ?: onFinish() }
     val navigator = rememberWearNavigator(
         onExit = back,
         onLeave = { if (it is WearRoute.WebPrompt) state.onPromptResult(null) },
@@ -216,7 +199,7 @@ internal fun WearWebUIScreen(state: WebUIState, onFinish: () -> Unit) {
 
                         else -> {
                             // The WebView stays attached while Navigation 3 displays a prompt above it.
-                            WearModuleWebView(state)
+                            WearModuleWebView(state, onFinish, { webBack = it }, enabled = navigator.top == WearRoute.WebUI && state.pageLoaded)
                             if (!state.pageLoaded) {
                                 WearBackground {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { WearLoadingIndicator() }
@@ -239,7 +222,7 @@ internal fun WearWebUIScreen(state: WebUIState, onFinish: () -> Unit) {
 }
 
 @Composable
-private fun WearModuleWebView(state: WebUIState) {
+private fun WearModuleWebView(state: WebUIState, onFinish: () -> Unit, onBackChanged: ((() -> Unit)?) -> Unit, enabled: Boolean) {
     val webView = state.webView ?: return
     DisposableEffect(webView) {
         val listener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
@@ -251,7 +234,7 @@ private fun WearModuleWebView(state: WebUIState) {
         webView.addOnLayoutChangeListener(listener)
         onDispose { webView.removeOnLayoutChangeListener(listener) }
     }
-    WearWebView(webView)
+    WearWebView(webView, onExit = onFinish, onBackChanged = onBackChanged, enabled = enabled)
     HandleWearWebUIEvent(state)
     HandleWebViewLifecycle(state)
     HandleConfigurationChanges(state)
