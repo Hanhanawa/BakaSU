@@ -35,7 +35,6 @@ import org.koin.compose.koinInject
  */
 
 /** Opens update details on request and enqueues the download after confirmation. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun rememberWearManagerUpdateDialog(update: ManagerUpdateInfo?): DialogHandle {
     val toast = LocalWearToast.current
@@ -92,7 +91,7 @@ fun rememberWearManagerUpdateDialog(update: ManagerUpdateInfo?): DialogHandle {
                 // Extra items do not take the centered alignment of the title and text slots, so they set it.
                 item { Text(details, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
                 if (info.changelog.isNotBlank() && nativeDocument == null) {
-                    item { androidx.compose.material3.LoadingIndicator() }
+                    item { WearLoadingIndicator() }
                 }
                 items(nativeDocument?.itemCount ?: 0) { index ->
                     nativeDocument?.Item(index, horizontalPadding = 0.dp)

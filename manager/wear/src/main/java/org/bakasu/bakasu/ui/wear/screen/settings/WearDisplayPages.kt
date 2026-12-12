@@ -66,8 +66,7 @@ import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.TransformedContainerPainterScope
 import kotlin.math.roundToInt
 import org.bakasu.bakasu.R
-import org.bakasu.bakasu.ui.theme.BackgroundManager
-import org.bakasu.bakasu.ui.theme.ThemeConfig
+import org.bakasu.bakasu.ui.theme.SharedThemeConfig
 import org.bakasu.bakasu.ui.viewmodel.SettingsUiAction
 import org.bakasu.bakasu.ui.viewmodel.SettingsUiState
 import org.bakasu.bakasu.ui.viewmodel.WearPreference
@@ -107,8 +106,7 @@ internal fun Int.toWearColorHsv() = FloatArray(3).also { android.graphics.Color.
 
 @Composable
 internal fun WearColorPage(state: SettingsUiState, seed: Int, onBack: () -> Unit, onAction: (SettingsUiAction) -> Unit, onOpen: (WearRoute) -> Unit) {
-    val config = koinInject<ThemeConfig>()
-    val backgrounds = koinInject<BackgroundManager>()
+    val config = koinInject<SharedThemeConfig>()
     val resources = LocalResources.current
     val swatches = remember(resources) {
         resources.obtainTypedArray(WearR.array.wear_theme_swatches).run {
@@ -156,7 +154,7 @@ internal fun WearColorPage(state: SettingsUiState, seed: Int, onBack: () -> Unit
                             itemSpec,
                             stringResource(R.string.settings_custom_enable_high_contrast),
                             config.isHighContrastMode,
-                            backgrounds::saveEnableHighContrastMode,
+                            { onAction(SettingsUiAction.SetHighContrast(it)) },
                             icon = Icons.Rounded.Contrast,
                             secondaryLabel = stringResource(R.string.settings_custom_enable_high_contrast_summary),
                         )

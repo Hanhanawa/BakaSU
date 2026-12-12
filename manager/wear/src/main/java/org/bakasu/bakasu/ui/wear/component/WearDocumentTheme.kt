@@ -9,7 +9,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.material3.MaterialTheme
 import org.bakasu.bakasu.domain.usecase.OpenWearExternalLinkUseCase
 import org.bakasu.bakasu.ui.component.markdown.DocumentPalette
-import org.bakasu.bakasu.ui.component.markdown.LocalDocumentDark
 import org.bakasu.bakasu.ui.component.markdown.LocalDocumentPalette
 import org.bakasu.bakasu.wear.R
 import org.koin.compose.koinInject
@@ -30,7 +29,6 @@ fun WearDocumentTheme(content: @Composable () -> Unit) {
     }
     CompositionLocalProvider(
         LocalUriHandler provides uriHandler,
-        LocalDocumentDark provides true,
         LocalDocumentPalette provides DocumentPalette(
             MaterialTheme.typography.bodySmall.copy(color = colors.onSurface),
             colors.onSurfaceVariant,
